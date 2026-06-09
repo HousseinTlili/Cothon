@@ -1,0 +1,6 @@
+src-tauri/cothon-data/
+cothon-data/
+cothon.db
+cothon.db-journal
+*.db
+*.db-journal

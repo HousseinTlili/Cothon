@@ -1,0 +1,356 @@
+// ─────────────────────────────────────────────────────────
+// Cothon — Prisma Schema (SQLite)
+// ─────────────────────────────────────────────────────────
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLAR I — ACADEMIC ENGINE
+// ═══════════════════════════════════════════════════════════
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String                         // e.g. "Advanced Algorithms"
+  code        String?                        // e.g. "GL3-ALG"
+  coefficient Float    @default(1.0)         // Credit weight
+  semester    Int?                           // 1-6
+  color       String   @default("#dc2626")   // Calendar color
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  exams       Exam[]
+  timetableSlots TimetableSlot[]
+  revisionBlocks RevisionBlock[]
+  files          SubjectFile[]
+  notes          SubjectNote[]
+  smartRevisions SubjectRevision[]
+}
+
+model Exam {
+  id          String    @id @default(uuid())
+  subjectId   String
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  type        String    @default("EXAM")      // EXAM | DS | TP | ORAL
+  title       String
+  date        DateTime
+  duration    Int?                             // Minutes
+  room        String?
+  difficulty  Int       @default(3)            // 1 (easy) - 5 (brutal)
+  notes       String?                          // Markdown notes
+  isCompleted Boolean   @default(false)
+  score       Float?                           // Actual grade (post-exam)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  calendarEvents CalendarEvent[]
+  revisionBlocks RevisionBlock[]
+}
+
+model TimetableSlot {
+  id          String   @id @default(uuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  dayOfWeek   Int                             // 0=Mon, 1=Tue, ..., 5=Sat
+  startTime   String                          // "08:30" (HH:mm)
+  endTime     String                          // "10:00"
+  room        String?
+  type        String   @default("COURSE")     // COURSE | TD | TP
+  instructor  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  calendarEvents CalendarEvent[]
+}
+
+model RevisionBlock {
+  id          String    @id @default(uuid())
+  subjectId   String
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  examId      String?
+  exam        Exam?     @relation(fields: [examId], references: [id], onDelete: SetNull)
+  date        DateTime                        // Scheduled revision date
+  startTime   String                          // "14:00"
+  duration    Int       @default(45)           // Minutes
+  technique   String    @default("REVIEW")    // REVIEW | PRACTICE | FLASHCARD
+  easeFactor  Float     @default(2.5)         // SM-2 ease factor
+  interval    Int       @default(1)            // SM-2 interval (days)
+  repetition  Int       @default(0)            // SM-2 repetition count
+  quality     Int?                             // User rating 0-5 after session
+  isCompleted Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  calendarEvent CalendarEvent?
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLAR II — MANGA & MEDIA VAULT
+// ═══════════════════════════════════════════════════════════
+
+model Manga {
+  id              String    @id @default(uuid())
+  malId           Int       @unique            // MyAnimeList ID (from Jikan)
+  title           String
+  titleJapanese   String?
+  synopsis        String?
+  coverUrl        String?                      // Local cached path or remote URL
+  coverLocalPath  String?                      // Local file path for offline
+  status          String    @default("READING") // READING | COMPLETED | PLAN_TO_READ | ON_HOLD | DROPPED
+  totalChapters   Int?                         // null = ongoing
+  totalVolumes    Int?
+  currentChapter  Int       @default(0)
+  currentVolume   Int       @default(0)
+  rating          Int?                          // User rating 1-10
+  genres          String?                       // JSON array stored as string
+  publishStatus   String?                       // "Publishing" | "Finished"
+  dropDay         String?                       // Weekday the manga drops (e.g. "Monday")
+  startDate       DateTime?                    // When user started reading
+  finishDate      DateTime?
+  notes           String?
+  lastSyncedAt    DateTime?                    // Last Jikan metadata refresh
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  chapters        MangaChapter[]
+  calendarEvents  CalendarEvent[]
+}
+
+model MangaChapter {
+  id          String    @id @default(uuid())
+  mangaId     String
+  manga       Manga     @relation(fields: [mangaId], references: [id], onDelete: Cascade)
+  number      Int                              // Chapter number
+  title       String?
+  isRead      Boolean   @default(false)
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([mangaId, number])
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLAR III — HYBRID LIFE CALENDAR
+// ═══════════════════════════════════════════════════════════
+
+model CalendarEvent {
+  id              String    @id @default(uuid())
+  title           String
+  description     String?
+  startDate       DateTime
+  endDate         DateTime?
+  allDay          Boolean   @default(false)
+  type            String    @default("GENERAL")
+  // Types: CLASS | EXAM | REVISION | MANGA_RELEASE | PROJECT | GENERAL
+  energyLevel     String    @default("MEDIUM")
+  // HIGH | MEDIUM | LOW — maps to energy-based scheduling
+  color           String?                      // Override color
+  isRecurring     Boolean   @default(false)
+  recurrenceRule  String?                      // iCal RRULE string
+  reminders       String?                      // JSON: [{ "minutes": 30 }]
+
+  // Foreign keys — nullable for flexibility
+  examId          String?
+  exam            Exam?     @relation(fields: [examId], references: [id], onDelete: SetNull)
+  timetableSlotId String?
+  timetableSlot   TimetableSlot? @relation(fields: [timetableSlotId], references: [id], onDelete: SetNull)
+  mangaId         String?
+  manga           Manga?    @relation(fields: [mangaId], references: [id], onDelete: SetNull)
+  revisionBlockId String?   @unique
+  revisionBlock   RevisionBlock? @relation(fields: [revisionBlockId], references: [id], onDelete: SetNull)
+  projectId       String?
+  project         Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  subjectRevisionId String? @unique
+  subjectRevision SubjectRevision? @relation(fields: [subjectRevisionId], references: [id], onDelete: SetNull)
+
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLAR IV — SYSTEM INTEGRATION
+// ═══════════════════════════════════════════════════════════
+
+model Project {
+  id            String    @id @default(uuid())
+  name          String                           // "CampConnect"
+  description   String?
+  path          String                           // "C:\\Users\\houst\\Desktop\\Projects\\CampConnect"
+  editorCmd     String    @default("code")       // "code" | "idea" | "webstorm"
+  icon          String?                          // Emoji or icon name
+  color         String    @default("#6366f1")
+  techStack     String?                          // JSON: ["Angular", "Spring Boot"]
+  isActive      Boolean   @default(true)
+  status        String    @default("IDEATION")   // IDEATION | DEVELOPMENT | MAINTENANCE | ARCHIVED
+  startDate     DateTime?
+  hardDeadline  DateTime?
+  githubUrl     String?
+  developerNotes String?                         // Markdown content
+  lastOpenedAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  calendarEvents CalendarEvent[]
+  sprints        Sprint[]
+}
+
+model Sprint {
+  id          String   @id @default(uuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String   
+  goal        String?
+  startDate   DateTime
+  endDate     DateTime 
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tasks       KanbanCard[]
+}
+
+model KanbanCard {
+  id          String   @id @default(uuid())
+  sprintId    String
+  sprint      Sprint   @relation(fields: [sprintId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      String   @default("BACKLOG") // BACKLOG | DOING | DONE
+  order       Int      @default(0)         
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model UserPreference {
+  id          String   @id @default(uuid())
+  key         String   @unique                 // "theme" | "energyProfile" | "ollamaEndpoint"
+  value       String                           // JSON-encoded value
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLAR I (EXTENSION) — SUBJECT WORKSPACE
+// ═══════════════════════════════════════════════════════════
+
+model SubjectFile {
+  id          String   @id @default(uuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  fileName    String
+  filePath    String
+  fileType    String
+  category    String   // courses | exams | files
+  createdAt   DateTime @default(now())
+}
+
+model SubjectNote {
+  id          String   @id @default(uuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  title       String
+  content     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model SubjectRevision {
+  id          String   @id @default(uuid())
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  date        DateTime
+  type        String   @default("revision")
+  status      String   @default("pending") // pending | completed
+
+  calendarEvent CalendarEvent?
+}
+
+model StudyActivity {
+  id           String   @id @default(uuid())
+  date         String
+  subjectId    String?
+  activityType String
+  points       Int      @default(1)
+  createdAt    DateTime @default(now())
+
+  @@index([date])
+}
+
+model FocusSession {
+  id          String   @id @default(uuid())
+  subjectId   String
+  duration    Int
+  startedAt   String
+  completedAt String?
+  status      String
+}
+
+model PdfChunk {
+  id        String  @id @default(uuid())
+  pdfId     String
+  pageStart Int
+  pageEnd   Int
+  content   String
+  embedding String?
+
+  @@index([pdfId])
+}
+
+model CaptureItem {
+  id        String   @id @default(uuid())
+  text      String
+  itemType  String   @default("inbox") @map("item_type")
+  createdAt String   @map("created_at")
+  triaged   Int      @default(0)
+
+  @@map("capture_items")
+}
+
+model Todo {
+  id          String   @id @default(uuid())
+  title       String
+  completed   Int      @default(0)
+  completedAt String?  @map("completed_at")
+  repeat      String   @default("once")
+  priority    String   @default("none")
+  dueDate     String?  @map("due_date")
+  linkedType  String?  @map("linked_type")
+  linkedId    String?  @map("linked_id")
+  linkedName  String?  @map("linked_name")
+  subtasks    String   @default("[]")
+  notes       String   @default("")
+  createdAt   String   @map("created_at")
+  updatedAt   String   @map("updated_at")
+  sortOrder   Int      @default(0) @map("sort_order")
+
+  @@map("todos")
+}
+
+model Setting {
+  key   String @id
+  value String
+
+  @@map("settings")
+}
+
+model AiConversation {
+  id        String      @id @default(uuid())
+  title     String
+  createdAt String
+  updatedAt String
+  messages  AiMessage[]
+}
+
+model AiMessage {
+  id             String         @id @default(uuid())
+  conversationId String
+  conversation   AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String
+  content        String
+  timestamp      String
+}
+

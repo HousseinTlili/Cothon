@@ -1,0 +1,5 @@
+cothon-data/
+cothon.db
+cothon.db-journal
+*.db
+*.db-journal

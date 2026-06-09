@@ -1,0 +1,22 @@
+pub mod academic;
+pub mod activity;
+pub mod ai;
+pub mod capture;
+pub mod dashboard;
+pub mod focus;
+pub mod manga;
+pub mod project;
+pub mod revision;
+pub mod settings;
+pub mod terminal;
+pub mod todo;
+pub mod workspace;
+pub mod music;
+pub mod book;
+pub mod anime;
+pub mod series;
+pub mod note;
+pub mod daily_note;
+pub mod canvas;
+pub mod template;
+
