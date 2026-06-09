@@ -5,7 +5,6 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white&style=flat-square)](https://www.typescriptlang.org/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white&style=flat-square)](https://tailwindcss.com/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite-003B57?logo=sqlite&logoColor=white&style=flat-square)](https://sqlite.org/)
-[![License](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
 
 **Cothon** is a feature-rich, local-first all-in-one personal dashboard, knowledge-management workspace, and academic productivity platform. Combining the power of a desktop application built on **Tauri v2** with a modern **React 19** frontend, Cothon delivers a high-performance, beautiful, and private workspace for students, developers, and power users.
 
@@ -162,9 +161,3 @@ Cothon/
 Cothon is built as a **local-first** application.
 *   Your study data, files, focus history, and logs are stored **privately** in a local SQLite database file on your system (`cothon.db`).
 *   No personal data is uploaded to external clouds unless you manually configure and connect cloud-based LLM keys for the AI Chat module.
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
